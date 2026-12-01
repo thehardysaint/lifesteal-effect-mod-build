@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.minecraftforge.net/' }
+    }
+}
+
+plugins {
+    // Lets Gradle auto-download the JDK toolchain declared in build.gradle (JDK 17)
+    // when it isn't already installed locally. Remove this block if your environment
+    // already provides JDK 17 and you'd rather not allow auto-download.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+rootProject.name = 'LifestealEffect'
