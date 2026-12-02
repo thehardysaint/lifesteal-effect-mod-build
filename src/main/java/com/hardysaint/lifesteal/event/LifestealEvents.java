@@ -75,7 +75,9 @@ public final class LifestealEvents {
         boolean isMelee = source.is(DamageTypes.PLAYER_ATTACK);
         boolean isProjectile = source.is(DamageTypes.ARROW)
                 || source.is(DamageTypes.TRIDENT)
-                || source.is(DamageTypes.MOB_PROJECTILE);
+                || source.is(DamageTypes.MOB_PROJECTILE)
+                || source.is(DamageTypes.THROWN)
+                || source.is(DamageTypes.FIREBALL);
 
         if (isMelee) {
             // Melee is always allowed (the core use case). No further source gate.
@@ -92,6 +94,10 @@ public final class LifestealEvents {
 
         // --- Target filtering -----------------------------------------------------
         LivingEntity target = event.getEntity();
+        if (target == attacker) {
+            // Self-inflicted damage never lifesteals, even from modded sources.
+            return;
+        }
         if (LifestealConfig.blacklistPlayers() && target instanceof Player) {
             return;
         }
@@ -126,9 +132,10 @@ public final class LifestealEvents {
         attacker.heal((float) heal);
 
         // --- Visual feedback (HUD overlay only — no potion effect) ---------------
-        // Notify the attacker's client so it can render the bouncing-heart + "+N"
-        // popup. Nothing is applied to the player as a status effect, so the
-        // inventory never shows a "Regeneration" icon. Purely a HUD draw.
+        // Notify the attacker's client (and, when onlySelf = false, nearby players'
+        // clients) so it can render the bouncing-heart + "+N" popup. Nothing is
+        // applied as a status effect, so the inventory never shows a
+        // "Regeneration" icon. Purely a HUD draw.
         if (LifestealConfig.visualOverlayEnabled() && attacker instanceof ServerPlayer sp) {
             ModMessages.sendHealTo(sp, (float) heal);
         }

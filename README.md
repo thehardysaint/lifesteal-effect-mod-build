@@ -36,7 +36,7 @@ Because everything happens server-side, the effect behaves identically in single
 1. Install **Minecraft Forge 47.x** for 1.20.1 (https://files.minecraftforge.net/).
 2. Drop the built `lifesteal-<version>.jar` into your instance's `mods/` folder.
 3. Launch the game once. Forge writes `config/lifesteal-common.toml` — edit it and restart to apply changes.
-4. Put the source ZIP in the mods folder; only the compiled jar belongs there.
+4. Only the compiled `lifesteal-<version>.jar` belongs in `mods/` — Forge ignores source archives.
 
 ---
 
@@ -89,8 +89,8 @@ The config file is `config/lifesteal-common.toml`. Forge creates it on first lau
 
 | Key | Type | Default | Description |
 |---|---|---:|---|
-| `allowProjectile` | bool | `true` | If `false`, only melee (`PLAYER_ATTACK`) attacks trigger lifesteal. Arrows and tridents are ignored. |
-| `allowIndirect` | bool | `true` | If `false`, non-melee, non-projectile indirect sources (thorns, player-ignited TNT, etc.) are ignored. |
+| `allowProjectile` | bool | `true` | If `false`, only melee (`PLAYER_ATTACK`) attacks trigger lifesteal. Arrows, tridents, thrown items (snowballs, eggs) and fireballs are ignored. |
+| `allowIndirect` | bool | `true` | If `false`, indirect sources that are *not* projectiles (thorns, TNT, etc.) are ignored. Projectiles are classified first, so this flag never overrides `allowProjectile`. |
 | `blacklistBosses` | bool | `false` | If `true`, damaging the Ender Dragon, Wither, or Elder Guardian does not lifesteal. |
 | `blacklistPlayers` | bool | `false` | If `true`, damaging other players does not lifesteal (PvP off for lifesteal). |
 
@@ -113,7 +113,7 @@ The 1.2.1 hotfix replaced the old Regeneration/Absorption approach with a **pure
 | `heartBounceEnabled` | bool | `true` | When `true`, a small heart icon bounces above the health bar on each lifesteal heal — the same wobble feel natural hunger-regen gives. |
 | `heartBounceDurationTicks` | int (2–60) | `10` | How long the heart-bounce lasts. Default 10 (0.5s) — short and snappy. |
 | `popupShowDecimal` | bool | `false` | If `true`, popup shows the exact heal as a decimal (e.g. `+0.5`). If `false`, rounds to whole HP (e.g. `+1`). |
-| `onlySelf` | bool | `true` | If `true`, the overlay only shows for the player who landed the lifesteal hit. |
+| `onlySelf` | bool | `true` | If `true`, only the player who landed the hit sees the overlay. If `false`, players within 32 blocks of the attacker (same dimension) also see the popup next to their own health bar. |
 
 > **What changed from 1.2.0:** the old version briefly applied a vanilla Regeneration effect to fake the heart-bounce. That worked but dumped a "Regeneration" potion icon in your inventory, which nobody wanted. 1.2.1 rips that out entirely — the visual is now a custom HUD draw driven by a server→client packet. The actual lifesteal heal is unchanged.
 
@@ -186,7 +186,7 @@ The included `gradlew` bootstraps Gradle 8.8 into `~/.gradle/manual` on first ru
 The repo ships two GitHub Actions workflows under `.github/workflows/`:
 
 - **`build.yml`** — runs on every push and pull request. Sets up JDK 17, caches Gradle, runs `./gradlew build`, and uploads the resulting jar as a build artifact.
-- **`release.yml`** — manually dispatched. Takes a version string, builds the jar, and creates a tagged GitHub Release with the jar attached. CurseForge and Modrinth upload steps are included but commented out; uncomment them and set the `CURSEFORGE_API_TOKEN` / `MODRINTH_API_TOKEN` repository secrets to enable.
+- **`release.yml`** — publishing a release is a tag push: `git tag -a v1.2.2 -m "Lifesteal Effect 1.2.2" && git push origin v1.2.2`. It verifies the tag matches `mod_version` in `gradle.properties`, builds the jar, packages a source archive, extracts the matching `CHANGELOG.md` section as the release body, and attaches both files to the GitHub Release. It can also be run from the Actions tab with an explicit version. CurseForge and Modrinth upload steps are included but commented out; uncomment them and set the `CURSEFORGE_API_TOKEN` / `MODRINTH_API_TOKEN` repository secrets to enable.
 
 ### Compatibility notes
 
@@ -223,6 +223,8 @@ This step is only needed if you want to ship a NeoForge-specific jar. For plain 
 11. (1.2.1) With default config, hit a mob while on partial health and confirm: a bouncing heart + a red "+1" (or "+N") popup appears in the top-right corner of the health bar. Confirm **no** Regeneration icon appears in your inventory.
 12. (1.2.1) Set `popupColor = 0x00FF00`, restart, hit a mob, and confirm the popup is now green.
 13. (1.2.1) Set `overlayEnabled = false`, restart, hit a mob, and confirm no popup/heart appears (the heal still works).
+14. (1.2.2) Set `onlySelf = false`, stand within 32 blocks of a second player, and confirm both screens show the popup. Move more than 32 blocks away and confirm the other player stops seeing it.
+15. (1.2.2) Throw a snowball at a mob with `allowProjectile = true` and confirm it lifesteals; set `allowProjectile = false` and confirm it no longer does.
 
 ---
 
@@ -265,6 +267,7 @@ LifestealEffect/
 
 See [CHANGELOG.md](CHANGELOG.md). Highlights:
 
+- **1.2.2** — Correctness and performance pass: the `onlySelf` option now actually works (nearby players see the popup when it is `false`); thrown items and fireballs are classified as projectiles; self-inflicted damage never lifesteals; the HUD overlay does one allocation-free pass per frame and no longer cuts the heart bounce short when its duration exceeds the popup's.
 - **1.2.1** — Hotfix: removed the Regeneration/Absorption potion effects from 1.2.0 (no more "Regeneration" icon in your inventory). Replaced with a pure HUD overlay — a bouncing heart + a red "+N" HP popup in the top-right corner of the health bar, driven by a server→client packet. Fully config-driven (color, duration, rise, decimal vs rounded, only-self).
 - **1.2.0** — Added golden-apple-style heart-bounce visual on every lifesteal heal (brief Regeneration effect, configurable duration/amplifier/particles), plus an optional Absorption effect for gold hearts. Both are config-driven and add no extra healing by default. *(Superseded by 1.2.1.)*
 - **1.1.0** — Renamed display name to "Lifesteal Effect"; added a full Forge config (heal mode, base, per-amplifier, damage-percentage, caps, source/target filters); added GitHub Actions CI and release workflows; replaced the effect icon with the provided PNG (18×18) and added a 128×128 mod logo; rewrote documentation.

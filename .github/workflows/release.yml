@@ -1,26 +1,60 @@
 name: Release
 
-# Manual release workflow. Trigger from the Actions tab, supplying the version
-# tag (e.g. v1.1.0). Builds the jar, attaches it to a GitHub Release, and
-# (optionally) publishes to CurseForge and Modrinth. Set the repository secrets
-# CURSEFORGE_API_TOKEN and MODRINTH_API_TOKEN to enable the upload steps.
+# Publishing a release is now just a tag push:
+#   git tag -a v1.2.2 -m "Lifesteal Effect 1.2.2" && git push origin v1.2.2
+# The workflow builds the jar, packages a source archive, extracts the matching
+# CHANGELOG section and creates the GitHub Release with both files attached.
+# It can also be run manually from the Actions tab (version defaults to
+# mod_version in gradle.properties, and must match it).
 
 on:
+  push:
+    tags:
+      - 'v*'
+    # Equivalent entry point for environments/tools that can push branches but
+    # not tags: pushing a branch named v1.2.2 releases 1.2.2 (the release action
+    # creates the tag on the released commit, then the branch is deleted below).
+    branches:
+      - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.1.0)'
-        required: true
+        description: 'Release version (e.g. 1.2.2). Leave empty to use mod_version from gradle.properties.'
+        required: false
         type: string
+
+permissions:
+  contents: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -eu
+          if [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${VERSION}"
+
+      - name: Check version matches gradle.properties
+        run: |
+          set -eu
+          MOD_VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          if [ "${MOD_VERSION}" != "${{ steps.version.outputs.version }}" ]; then
+            echo "::error::gradle.properties says ${MOD_VERSION} but the release is ${{ steps.version.outputs.version }}. Bump mod_version first."
+            exit 1
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -34,8 +68,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-release-${{ hashFiles('**/*.gradle*', 'gradle.properties') }}
+            ~/.gradle/manual
+          key: ${{ runner.os }}-gradle-release-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
+            ${{ runner.os }}-gradle-release-
             ${{ runner.os }}-gradle-
 
       - name: Grant execute permission for gradlew
@@ -44,35 +80,70 @@ jobs:
       - name: Build jar
         run: ./gradlew build --no-daemon --stacktrace
 
+      - name: Package source archive
+        run: |
+          set -eu
+          zip -qr "lifesteal-effect-${{ steps.version.outputs.version }}-source.zip" \
+            .github .gitattributes .gitignore CHANGELOG.md CONTRIBUTING.md LICENSE README.md \
+            build.bat build.gradle gradle gradle.properties gradlew gradlew.bat settings.gradle src
+
+      - name: Extract changelog section
+        id: notes
+        run: |
+          set -eu
+          awk -v ver="${{ steps.version.outputs.version }}" '
+            $0 ~ "^## .*" ver { capture = 1; next }
+            capture && /^## / { exit }
+            capture { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "See CHANGELOG.md for details." > release-notes.md
+          fi
+          cat release-notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}
-          name: Lifesteal Effect v${{ inputs.version }}
-          files: build/libs/*.jar
-          generate_release_notes: true
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Lifesteal Effect v${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+          files: |
+            build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
+            lifesteal-effect-${{ steps.version.outputs.version }}-source.zip
+          fail_on_unmatched_files: true
 
-      # Optional CurseForge upload. Uncomment after setting the secret and
-      # installing the curseforge action, or use the curse-gradle plugin.
+      - name: Delete helper release branch
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsS -X DELETE \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/${GITHUB_REF_NAME}" \
+            || echo "Branch cleanup skipped (already gone or not permitted)."
+
+      # Optional CurseForge / Modrinth publishing. Uncomment after setting the
+      # CURSEFORGE_API_TOKEN / MODRINTH_API_TOKEN repository secrets and filling
+      # in the project ids. The jar path is version-agnostic on purpose.
       # - name: Publish to CurseForge
       #   uses: itsmeow/curseforge-upload@v3
       #   with:
       #     token: ${{ secrets.CURSEFORGE_API_TOKEN }}
       #     project_id: <YOUR_PROJECT_ID>
       #     game-endpoints: minecraft
-      #     file-path: build/libs/lifesteal-1.1.0.jar
+      #     file-path: build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
       #     changelog-type: markdown
       #     changelog: See GitHub Release notes.
 
-      # Optional Modrinth upload.
       # - name: Publish to Modrinth
       #   uses: Kir-Antipov/mc-publish@v3.3
       #   with:
       #     modrinth-id: <YOUR_MODRINTH_ID>
       #     modrinth-token: ${{ secrets.MODRINTH_API_TOKEN }}
-      #     files: build/libs/*.jar
-      #     name: Lifesteal Effect v${{ inputs.version }}
-      #     version: ${{ inputs.version }}
+      #     files: build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
+      #     name: Lifesteal Effect v${{ steps.version.outputs.version }}
+      #     version: ${{ steps.version.outputs.version }}
       #     version-type: release
       #     loaders: forge
       #     game-versions: 1.20.1

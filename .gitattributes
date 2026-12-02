@@ -1,0 +1,11 @@
+# Normalise line endings so Windows checkouts don't rewrite the shell scripts.
+* text=auto eol=lf
+
+# The Windows launcher must stay CRLF.
+gradlew.bat text eol=crlf
+gradlew     text eol=lf
+
+# Binaries — never diff or line-ending-convert these.
+*.png binary
+*.jar binary
+*.zip binary

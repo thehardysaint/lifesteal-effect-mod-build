@@ -100,12 +100,13 @@ public final class LifestealConfig {
         BUILDER.pop().push("sources");
 
         ALLOW_PROJECTILE = BUILDER
-                .comment("If false, only melee (direct) attacks trigger lifesteal.")
+                .comment("If false, only melee (PLAYER_ATTACK) attacks trigger lifesteal.",
+                        "Projectiles (arrows, tridents, thrown items such as snowballs/eggs, fireballs) are ignored.")
                 .define("allowProjectile", true);
 
         ALLOW_INDIRECT = BUILDER
-                .comment("If false, indirect damage sources (thorns, TNT pushed onto mobs, etc.) are ignored.",
-                        "Requires allowProjectile = true to also include projectiles.")
+                .comment("If false, indirect damage sources that are not projectiles (thorns, TNT, etc.) are ignored.",
+                        "Projectiles are classified first — allowProjectile gates those, this flag gates everything else.")
                 .define("allowIndirect", true);
 
         BLACKLIST_BOSSES = BUILDER
@@ -164,7 +165,8 @@ public final class LifestealConfig {
 
         VISUAL_ONLY_SELF = BUILDER
                 .comment("If true, the overlay only shows for the player who landed the lifesteal hit.",
-                        "If false, other players also see the popup when they lifesteal (each sees their own).",
+                        "If false, players within 32 blocks of the attacker in the same dimension also see the popup",
+                        "on their own HUD (each client draws it next to its own health bar).",
                         "Default true — only your own lifesteal pops up on your screen.")
                 .define("onlySelf", true);
 

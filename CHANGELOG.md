@@ -1,5 +1,21 @@
 # Changelog
 
+## Lifesteal Effect 1.2.2 — Correctness & Performance Pass
+
+Fixed the `onlySelf` option, which was defined and documented in 1.2.1 but never read by any code. It now works: `true` (default) sends the HUD notification to the attacker only, `false` also sends it to players within 32 blocks in the same dimension.
+
+Classified thrown items (snowballs, eggs) and fireballs as projectiles, so `allowProjectile` now gates them as documented instead of silently lumping them in with thorns/TNT.
+
+Ignored self-inflicted damage, so a modded source that damages the attacker can never lifesteal.
+
+Fixed the heart bounce being cut short when `heartBounceDurationTicks` is longer than `popupDurationTicks`: events are now kept until their longest animation finishes.
+
+Optimised the HUD overlay to a single allocation-free pass per frame — the "+N" label is formatted once when the packet arrives instead of every frame, expired events are evicted in the same loop, and the second scan for the newest event is gone.
+
+Corrected the `allowProjectile` / `allowIndirect` config comments, the `onlySelf` documentation, and the install instructions (source archives don't belong in `mods/`).
+
+Released for Minecraft 1.20.1 Forge.
+
 ## Lifesteal Effect 1.2.1 — Pure HUD Indicator Hotfix
 
 Removed the Regeneration and Absorption potion effects introduced in 1.2.0. Lifesteal no longer applies any status effect, so no "Regeneration" icon appears in the player's inventory.
