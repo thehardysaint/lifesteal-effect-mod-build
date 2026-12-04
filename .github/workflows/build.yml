@@ -64,7 +64,8 @@ jobs:
           JAR="$(ls ${{ matrix.loader }}/build/libs/*.jar | grep -v -- '-sources' | head -n1)"
           cp "$JAR" "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
           echo "Built dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
-          unzip -l "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" | tail -20
+          chmod +x scripts/verify-jar.sh
+          ./scripts/verify-jar.sh "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" "${{ matrix.loader }}" "${VERSION}"
 
       - name: Upload jar
         uses: actions/upload-artifact@v4

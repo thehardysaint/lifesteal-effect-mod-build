@@ -71,7 +71,8 @@ jobs:
           mkdir -p dist
           JAR="$(ls ${{ matrix.loader }}/build/libs/*.jar | grep -v -- '-sources' | head -n1)"
           cp "$JAR" "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
-          unzip -l "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" | tail -20
+          chmod +x scripts/verify-jar.sh
+          ./scripts/verify-jar.sh "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" "${{ matrix.loader }}" "${VERSION}"
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
@@ -123,14 +124,11 @@ jobs:
         run: |
           set -eu
           ls -l dist
+          chmod +x scripts/verify-jar.sh
           for loader in forge fabric neoforge; do
-            jar="dist/lifesteal-${{ steps.version.outputs.version }}-${loader}.jar"
-            if [ ! -f "$jar" ]; then
-              echo "::error::Missing $jar — the ${loader} build did not produce a jar."
-              exit 1
-            fi
-            echo "--- ${jar} ---"
-            unzip -l "$jar" | grep -E "mods.toml|fabric.mod.json|lifesteal.mixins.json|LifestealHealer.class" || true
+            ./scripts/verify-jar.sh \
+              "dist/lifesteal-${{ steps.version.outputs.version }}-${loader}.jar" \
+              "${loader}" "${{ steps.version.outputs.version }}"
           done
 
       - name: Package source archive
@@ -138,7 +136,7 @@ jobs:
           set -eu
           zip -qr "lifesteal-effect-${{ steps.version.outputs.version }}-source.zip" \
             .github .gitattributes .gitignore CHANGELOG.md CONTRIBUTING.md LICENSE README.md \
-            build.bat gradle gradle.properties gradlew gradlew.bat \
+            build.bat gradle gradle.properties gradlew gradlew.bat scripts \
             common forge fabric neoforge \
             -x '*/build/*' '*/run/*' '*/.gradle/*'
 
