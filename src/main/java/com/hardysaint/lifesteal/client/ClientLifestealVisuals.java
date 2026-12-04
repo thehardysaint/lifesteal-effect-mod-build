@@ -34,9 +34,9 @@ public final class ClientLifestealVisuals {
             this.label = label;
         }
 
-        /** Milliseconds since this event was created. */
+        /** Milliseconds since this event was created. Never negative, so a wall-clock jump cannot freeze a popup. */
         public long ageMillis(long now) {
-            return now - startMillis;
+            return Math.max(0L, now - startMillis);
         }
     }
 
@@ -73,9 +73,14 @@ public final class ClientLifestealVisuals {
      * when the heal arrives, so a config edit applies to the next hit.
      */
     private static String formatHeal(float hp) {
-        if (LifestealConfig.visualPopupShowDecimal()) {
-            return "+" + String.format(Locale.ROOT, "%.1f", hp);
+        if (!LifestealConfig.visualPopupShowDecimal()) {
+            long rounded = Math.round(hp);
+            // A small heal (e.g. the default 0.5 HP) rounds to 0. Showing "+0"
+            // looked like a bug, so fall through to the decimal form instead.
+            if (rounded > 0L) {
+                return "+" + rounded;
+            }
         }
-        return "+" + Math.round(hp);
+        return "+" + String.format(Locale.ROOT, "%.1f", hp);
     }
 }

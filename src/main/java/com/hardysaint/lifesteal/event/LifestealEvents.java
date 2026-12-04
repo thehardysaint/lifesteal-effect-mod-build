@@ -13,6 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.ElderGuardian;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -23,9 +24,11 @@ import net.minecraftforge.fml.common.Mod;
  * Server-side handler for Lifesteal Effect healing.
  *
  * <p>Subscribes to {@link LivingDamageEvent} at {@link EventPriority#LOWEST} so
- * earlier listeners can cancel the attack before lifesteal is processed. The
- * damage amount here is the final post-armor, post-potion, post-absorption
- * value, which is what we want for percentage-based healing.</p>
+ * every other listener (protection, damage-cap, immunity, and mods that cancel
+ * the hit) has already run. Only then is the heal computed, from the final
+ * post-armor, post-potion, post-absorption amount — so a hit that another mod
+ * cancels never heals, and percentage healing is based on damage that is
+ * really about to land.</p>
  */
 @Mod.EventBusSubscriber(modid = LifestealMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LifestealEvents {
@@ -114,6 +117,13 @@ public final class LifestealEvents {
             heal = maxPerHit;
         }
 
+        // Config ranges are deliberately generous. A huge (or NaN/Infinity) value
+        // would widen to Float.POSITIVE_INFINITY on the cast and make the HUD print
+        // "+Infinity", so clamp it to something a body can actually hold.
+        if (!Double.isFinite(heal)) {
+            heal = attacker.getMaxHealth();
+        }
+
         // Clamp to missing health so we never "overheal".
         if (LifestealConfig.respectMaxHealth()) {
             float missing = attacker.getMaxHealth() - attacker.getHealth();
@@ -129,15 +139,29 @@ public final class LifestealEvents {
             return;
         }
 
+        // Capture the health before healing so the HUD popup can report the
+        // amount actually restored. Player.heal() always clamps to max health,
+        // so when respectMaxHealth is false the requested heal can exceed what
+        // was really applied — reporting the requested value would show a
+        // popup larger than the health gained.
+        float healthBefore = attacker.getHealth();
         attacker.heal((float) heal);
+        float actualHeal = attacker.getHealth() - healthBefore;
+        if (actualHeal <= 0.0F) {
+            return;
+        }
 
         // --- Visual feedback (HUD overlay only — no potion effect) ---------------
         // Notify the attacker's client (and, when onlySelf = false, nearby players'
         // clients) so it can render the bouncing-heart + "+N" popup. Nothing is
         // applied as a status effect, so the inventory never shows a
         // "Regeneration" icon. Purely a HUD draw.
+        // Two independent gates: the server only sends when overlayEnabled is
+        // true (so a server admin can switch the effect off for everyone), and
+        // each client also checks its own overlayEnabled value before drawing,
+        // so a player can turn popups off locally. Both default to true.
         if (LifestealConfig.visualOverlayEnabled() && attacker instanceof ServerPlayer sp) {
-            ModMessages.sendHealTo(sp, (float) heal);
+            ModMessages.sendHealTo(sp, actualHeal);
         }
     }
 
@@ -176,6 +200,7 @@ public final class LifestealEvents {
     private static boolean isBoss(LivingEntity entity) {
         return entity instanceof EnderDragon
                 || entity instanceof WitherBoss
-                || entity instanceof ElderGuardian;
+                || entity instanceof ElderGuardian
+                || entity instanceof Warden;
     }
 }

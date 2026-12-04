@@ -1,6 +1,6 @@
 # Lifesteal Effect — Minecraft Forge 1.20.1
 
-A lightweight, configurable Forge mod that adds one status effect: **Lifesteal Effect**. When a player carrying the effect deals positive damage to a living entity, the player is healed by an amount derived from the effect's amplifier and the mod's config. The effect works for melee attacks and player-owned projectiles (arrows, tridents), and every gameplay value can be tuned without rebuilding the mod. As of 1.2.1, each lifesteal heal also pops a bouncing heart + a red "+N" HP indicator in the top-right corner of the health bar — a pure HUD draw, no potion effect.
+A lightweight, configurable Forge mod that adds one status effect: **Lifesteal Effect**. When a player carrying the effect deals positive damage to a living entity, the player is healed by an amount derived from the effect's amplifier and the mod's config. The effect works for melee attacks and player-owned projectiles (arrows, tridents), and every gameplay value can be tuned without rebuilding the mod. Since 1.2.1, each lifesteal heal also pops a bouncing heart + a red "+N" HP indicator in the top-right corner of the health bar — a pure HUD draw, no potion effect.
 
 - **Game:** Minecraft Java Edition 1.20.1
 - **Loader:** Minecraft Forge 47.4.27 (loader range `[47,)`)
@@ -80,7 +80,7 @@ The config file is `config/lifesteal-common.toml`. Forge creates it on first lau
 | `healMode` | enum (`FLAT`, `LINEAR`) | `FLAT` | How the amplifier maps onto the heal. `FLAT` reproduces the original 1.0.0 behaviour; `LINEAR` uses `base + amplifier * perAmplifier`. |
 | `healBaseAmount` | double | `0.5` | Base heal in HP (1 HP = ½ heart). In `FLAT`, this is the heal at amplifier 0. In `LINEAR`, it is added to every amplifier level. |
 | `healPerAmplifier` | double | `1.0` | `LINEAR` only: extra heal added per amplifier level. |
-| `healPercentageOfDamage` | double | `0.0` | Optional bonus heal equal to this fraction of the damage actually dealt. `0.0` disables it; `0.25` heals an extra 25% of damage. Stacks with the base heal. |
+| `healPercentageOfDamage` | double | `0.0` | Optional bonus heal equal to this fraction of the damage actually dealt. `0.0` disables it; `0.25` heals an extra 25% of damage. Stacks with the base heal. Range `0.0`–`10.0`, so values above `1.0` (e.g. `1.5` = 150% of damage dealt) are valid. |
 | `maxHealPerHit` | double | `0.0` | Hard cap on heal per single hit, in HP. `0.0` = uncapped. Still clamped to missing health when `respectMaxHealth` is true. |
 | `amplifierCap` | int (0–255) | `255` | Clamps the amplifier before computing the heal. Vanilla stores it as 0–255. |
 | `minDamageToTrigger` | double | `0.0` | Damage below this threshold (HP) does not trigger lifesteal. `0.0` = always trigger. |
@@ -91,7 +91,7 @@ The config file is `config/lifesteal-common.toml`. Forge creates it on first lau
 |---|---|---:|---|
 | `allowProjectile` | bool | `true` | If `false`, only melee (`PLAYER_ATTACK`) attacks trigger lifesteal. Arrows, tridents, thrown items (snowballs, eggs) and fireballs are ignored. |
 | `allowIndirect` | bool | `true` | If `false`, indirect sources that are *not* projectiles (thorns, TNT, etc.) are ignored. Projectiles are classified first, so this flag never overrides `allowProjectile`. |
-| `blacklistBosses` | bool | `false` | If `true`, damaging the Ender Dragon, Wither, or Elder Guardian does not lifesteal. |
+| `blacklistBosses` | bool | `false` | If `true`, damaging the Ender Dragon, Wither, Elder Guardian, or Warden does not lifesteal. |
 | `blacklistPlayers` | bool | `false` | If `true`, damaging other players does not lifesteal (PvP off for lifesteal). |
 
 ### `[limits]`
@@ -186,7 +186,7 @@ The included `gradlew` bootstraps Gradle 8.8 into `~/.gradle/manual` on first ru
 The repo ships two GitHub Actions workflows under `.github/workflows/`:
 
 - **`build.yml`** — runs on every push and pull request. Sets up JDK 17, caches Gradle, runs `./gradlew build`, and uploads the resulting jar as a build artifact.
-- **`release.yml`** — publishing a release is a tag push: `git tag -a v1.2.2 -m "Lifesteal Effect 1.2.2" && git push origin v1.2.2`. It verifies the tag matches `mod_version` in `gradle.properties`, builds the jar, packages a source archive, extracts the matching `CHANGELOG.md` section as the release body, and attaches both files to the GitHub Release. It can also be run from the Actions tab with an explicit version. CurseForge and Modrinth upload steps are included but commented out; uncomment them and set the `CURSEFORGE_API_TOKEN` / `MODRINTH_API_TOKEN` repository secrets to enable.
+- **`release.yml`** — publishing a release is a tag push: `git tag -a v1.2.3 -m "Lifesteal Effect 1.2.3" && git push origin v1.2.3`. It verifies the tag matches `mod_version` in `gradle.properties`, builds the jar, packages a source archive, extracts the matching `CHANGELOG.md` section as the release body, and attaches both files to the GitHub Release. It can also be run from the Actions tab with an explicit version. CurseForge and Modrinth upload steps are included but commented out; uncomment them and set the `CURSEFORGE_API_TOKEN` / `MODRINTH_API_TOKEN` repository secrets to enable.
 
 ### Compatibility notes
 
@@ -225,6 +225,10 @@ This step is only needed if you want to ship a NeoForge-specific jar. For plain 
 13. (1.2.1) Set `overlayEnabled = false`, restart, hit a mob, and confirm no popup/heart appears (the heal still works).
 14. (1.2.2) Set `onlySelf = false`, stand within 32 blocks of a second player, and confirm both screens show the popup. Move more than 32 blocks away and confirm the other player stops seeing it.
 15. (1.2.2) Throw a snowball at a mob with `allowProjectile = true` and confirm it lifesteals; set `allowProjectile = false` and confirm it no longer does.
+16. (1.2.3) Hit a mob, then immediately open your inventory (or Esc) while the "+N" popup is still fading — the popup must not draw over the GUI.
+17. (1.2.3) With `respectMaxHealth = false` and `popupShowDecimal = false`, take damage to 18/20 HP and land a hit that would heal more than 2 HP: the popup shows the HP actually gained, not the full computed heal.
+18. (1.2.3) With the default 0.5 HP heal, confirm the popup reads "+0.5" rather than "+0".
+19. (1.2.3) Set `blacklistBosses = true`, hit a Warden, and confirm no heal/popup fires.
 
 ---
 
@@ -267,6 +271,7 @@ LifestealEffect/
 
 See [CHANGELOG.md](CHANGELOG.md). Highlights:
 
+- **1.2.3** — HUD and config fixes: the popup no longer draws on top of open screens (inventory, chat, pause menu); it reports the HP actually restored instead of the requested heal, and small heals show "+0.5" instead of "+0"; popups stay inside the window at any GUI scale; `healPercentageOfDamage` accepts values above `1.0`; the Warden counts as a boss for `blacklistBosses`; the release workflow matches the exact changelog heading.
 - **1.2.2** — Correctness and performance pass: the `onlySelf` option now actually works (nearby players see the popup when it is `false`); thrown items and fireballs are classified as projectiles; self-inflicted damage never lifesteals; the HUD overlay does one allocation-free pass per frame and no longer cuts the heart bounce short when its duration exceeds the popup's.
 - **1.2.1** — Hotfix: removed the Regeneration/Absorption potion effects from 1.2.0 (no more "Regeneration" icon in your inventory). Replaced with a pure HUD overlay — a bouncing heart + a red "+N" HP popup in the top-right corner of the health bar, driven by a server→client packet. Fully config-driven (color, duration, rise, decimal vs rounded, only-self).
 - **1.2.0** — Added golden-apple-style heart-bounce visual on every lifesteal heal (brief Regeneration effect, configurable duration/amplifier/particles), plus an optional Absorption effect for gold hearts. Both are config-driven and add no extra healing by default. *(Superseded by 1.2.1.)*

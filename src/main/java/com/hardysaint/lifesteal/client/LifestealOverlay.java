@@ -49,10 +49,11 @@ public final class LifestealOverlay {
         // the health bar), which is what we want so our heart + popup aren't
         // covered by the hotbar row. The id is a plain String on Forge 47.
         event.registerAboveAll("lifesteal_heal",
-                (gui, graphics, partialTick, screenWidth, screenHeight) -> render(graphics));
+                (gui, graphics, partialTick, screenWidth, screenHeight) ->
+                        render(graphics, screenWidth, screenHeight));
     }
 
-    private static void render(GuiGraphics graphics) {
+    private static void render(GuiGraphics graphics, int screenWidth, int screenHeight) {
         Deque<ClientLifestealVisuals.HealEvent> active = ClientLifestealVisuals.active();
 
         if (!LifestealConfig.visualOverlayEnabled()) {
@@ -71,6 +72,14 @@ public final class LifestealOverlay {
             return;
         }
 
+        // The HUD overlay layer is also drawn behind open screens (inventory,
+        // chat, pause menu, death screen). Skip drawing there so the popup never
+        // floats on top of a GUI. Events are left alone: they expire on their
+        // own and the queue is capped, so nothing leaks.
+        if (mc.screen != null || mc.options.hideGui) {
+            return;
+        }
+
         // Config durations are in ticks (20 = 1s). Age in wall-clock millis so
         // the popup lasts the same real time at any frame rate or tick rate.
         long now = System.currentTimeMillis();
@@ -84,9 +93,11 @@ public final class LifestealOverlay {
         // screenWidth/2 + 91 (the hotbar right edge). We place our overlay just
         // above the topmost heart row, on the right end — the "top-right corner
         // of the health indicator".
-        int rightEdge = mc.getWindow().getGuiScaledWidth() / 2 + 91;
-        int topY = mc.getWindow().getGuiScaledHeight() - 39 - 10; // above first heart row
-        int textX = rightEdge + 4;
+        int rightEdge = screenWidth / 2 + 91;
+        int topY = screenHeight - 39 - 10; // above first heart row
+        // Keep the label on screen when the window is narrow (high GUI scale on a
+        // small window would otherwise push "+N" past the right edge and clip it).
+        int textX = Math.min(rightEdge + 4, screenWidth - HEART_SIZE - 2);
 
         int baseColor = LifestealConfig.visualPopupColor();
         double risePixels = LifestealConfig.visualPopupRisePixels();

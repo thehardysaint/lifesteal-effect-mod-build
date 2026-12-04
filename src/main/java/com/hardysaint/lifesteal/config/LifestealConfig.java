@@ -52,7 +52,9 @@ public final class LifestealConfig {
     static {
         BUILDER.comment(
                 "Lifesteal Effect - common configuration",
-                "Restart the world/server after editing. All values are read server-side."
+                "Restart the world/server after editing. Healing, source and limit options are read",
+                "server-side; the [visual] options are also read by each client that draws the HUD",
+                "overlay, and the server uses overlayEnabled as a master switch for the packets."
         ).push("general");
 
         ENABLED = BUILDER
@@ -81,8 +83,9 @@ public final class LifestealConfig {
 
         HEAL_PERCENTAGE_OF_DAMAGE = BUILDER
                 .comment("Optional bonus heal equal to this fraction of the damage actually dealt.",
-                        "0.0 disables it. 0.25 = heal an extra 25% of damage dealt. Stacks with the base heal.")
-                .defineInRange("healPercentageOfDamage", 0.0, 0.0, 1.0);
+                        "0.0 disables it. 0.25 = heal an extra 25% of damage dealt. Stacks with the base heal.",
+                        "Values above 1.0 are allowed (e.g. 1.5 heals 150% of damage dealt).")
+                .defineInRange("healPercentageOfDamage", 0.0, 0.0, 10.0);
 
         MAX_HEAL_PER_HIT = BUILDER
                 .comment("Hard cap on heal per single hit, in HP. 0.0 = uncapped.",
@@ -110,7 +113,7 @@ public final class LifestealConfig {
                 .define("allowIndirect", true);
 
         BLACKLIST_BOSSES = BUILDER
-                .comment("If true, damaging vanilla bosses (Ender Dragon, Wither, Elder Guardian) does not lifesteal.")
+                .comment("If true, damaging vanilla bosses (Ender Dragon, Wither, Elder Guardian, Warden) does not lifesteal.")
                 .define("blacklistBosses", false);
 
         BLACKLIST_PLAYERS = BUILDER
