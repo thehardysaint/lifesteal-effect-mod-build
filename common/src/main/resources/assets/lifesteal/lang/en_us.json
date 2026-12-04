@@ -1,3 +1,11 @@
 {
-  "effect.lifesteal.lifesteal": "Lifesteal Effect"
+  "effect.lifesteal.lifesteal": "Lifesteal Effect",
+  "lifesteal.command.status.title": "Lifesteal Effect — live settings",
+  "lifesteal.command.status.effect": "Your effect: %s",
+  "lifesteal.command.status.effect_value": "%s level %s for %s",
+  "lifesteal.command.status.infinite": "∞",
+  "lifesteal.command.status.no_effect": "You do not have the effect right now.",
+  "lifesteal.command.reload.reloaded": "Config re-read from %s",
+  "lifesteal.command.reload.live": "Config is already live (%s) — this loader watches the file for you",
+  "lifesteal.command.reload.failed": "Could not read %s — the previous settings are still in use"
 }

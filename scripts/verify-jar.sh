@@ -33,12 +33,19 @@ for required in \
   "com/hardysaint/lifesteal/effect/LifestealEffect.class" \
   "com/hardysaint/lifesteal/client/LifestealHud.class" \
   "com/hardysaint/lifesteal/client/HealPopups.class" \
+  "com/hardysaint/lifesteal/command/LifestealCommand.class" \
+  "com/hardysaint/lifesteal/command/LifestealCommand\$Access.class" \
+  "com/hardysaint/lifesteal/command/LifestealCommand\$ReloadResult.class" \
   "assets/lifesteal/lang/en_us.json" \
   "assets/lifesteal/textures/mob_effect/lifesteal.png" \
   "icon.png" \
   "pack.mcmeta"; do
   has "$required" || fail "$jar is missing $required"
 done
+
+# The command's user-facing strings must ship too, or it prints raw keys in game.
+unzip -p "$jar" assets/lifesteal/lang/en_us.json | grep -q '"lifesteal.command.status.title"' \
+  || fail "$jar lang file is missing the /lifesteal command strings"
 
 case "$loader" in
   forge|neoforge)
@@ -48,6 +55,7 @@ case "$loader" in
     has "com/hardysaint/lifesteal/event/LifestealEvents.class" || fail "$jar is missing LifestealEvents"
     has "com/hardysaint/lifesteal/client/LifestealOverlay.class" || fail "$jar is missing LifestealOverlay"
     has "com/hardysaint/lifesteal/network/ModMessages.class" || fail "$jar is missing ModMessages"
+    has "com/hardysaint/lifesteal/command/ForgeCommands.class" || fail "$jar is missing the /lifesteal command registration"
 
     toml="$(unzip -p "$jar" META-INF/mods.toml)"
     printf '%s\n' "--- mods.toml ---" "$toml" "-----------------"
@@ -79,6 +87,7 @@ case "$loader" in
     has "com/hardysaint/lifesteal/fabric/LifestealFabricClient.class" || fail "$jar is missing the Fabric client initializer"
     has "com/hardysaint/lifesteal/fabric/mixin/LivingEntityMixin.class" || fail "$jar is missing the damage mixin"
     has "com/hardysaint/lifesteal/fabric/FabricConfig.class" || fail "$jar is missing FabricConfig"
+    has "com/hardysaint/lifesteal/fabric/FabricCommands.class" || fail "$jar is missing the /lifesteal command registration"
 
     fmj="$(unzip -p "$jar" fabric.mod.json)"
     printf '%s\n' "--- fabric.mod.json ---" "$fmj" "-----------------------"

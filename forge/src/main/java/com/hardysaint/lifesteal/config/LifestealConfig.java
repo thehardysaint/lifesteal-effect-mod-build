@@ -17,6 +17,9 @@ import net.minecraftforge.common.ForgeConfigSpec;
  * same, only the file format differs.</p>
  */
 public final class LifestealConfig {
+    /** Path of the file Forge writes, relative to the game directory. */
+    public static final String CONFIG_LOCATION = "config/lifesteal-common.toml";
+
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
     public static final ForgeConfigSpec SPEC;
 
@@ -174,6 +177,20 @@ public final class LifestealConfig {
     }
 
     private LifestealConfig() {
+    }
+
+    /**
+     * @return true once Forge has loaded the config file. Queries before that
+     *         point throw {@link IllegalStateException}, which is how Forge
+     *         signals "not loaded yet".
+     */
+    public static boolean isLoaded() {
+        try {
+            ENABLED.get();
+            return true;
+        } catch (IllegalStateException notLoadedYet) {
+            return false;
+        }
     }
 
     /**

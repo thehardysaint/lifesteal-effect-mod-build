@@ -1,10 +1,10 @@
 name: Release
 
 # Publishing a release is now just a tag push:
-#   git tag -a v1.2.4 -m "Lifesteal Effect 1.2.4" && git push origin v1.2.4
-# The workflow builds the Forge, Fabric and NeoForge jars, packages a source
-# archive, extracts the matching CHANGELOG section and creates the GitHub
-# Release with all four files attached.
+#   git tag -a v1.2.5 -m "Lifesteal Effect 1.2.5" && git push origin v1.2.5
+# The workflow builds the Forge, Fabric and NeoForge jars, builds the release
+# notes from changelogs/v<version>.md, archives the tagged source, and creates
+# the GitHub Release with three jars plus that source zip attached.
 # It can also be run manually from the Actions tab (version defaults to
 # mod_version in gradle.properties, and must match it).
 
@@ -131,30 +131,43 @@ jobs:
               "${loader}" "${{ steps.version.outputs.version }}"
           done
 
+      - name: Build release notes
+        run: |
+          set -eu
+          chmod +x scripts/release-notes.sh
+          ./scripts/release-notes.sh "${{ steps.version.outputs.version }}" release-notes.md
+
       - name: Package source archive
         run: |
           set -eu
-          zip -qr "lifesteal-effect-${{ steps.version.outputs.version }}-source.zip" \
-            .github .gitattributes .gitignore CHANGELOG.md CONTRIBUTING.md LICENSE README.md \
-            build.bat gradle gradle.properties gradlew gradlew.bat scripts \
-            common forge fabric neoforge \
-            -x '*/build/*' '*/run/*' '*/.gradle/*'
+          VERSION="${{ steps.version.outputs.version }}"
+          chmod +x scripts/package-source.sh
+          mkdir -p dist
+          TMP="$(mktemp -d)/lifesteal-effect-${VERSION}-source.zip"
+          # Always archive the tagged tree, so the attached zip is exactly the
+          # source that produced these jars.
+          ./scripts/package-source.sh "${VERSION}" HEAD "${TMP}"
+          STORED="sources/lifesteal-effect-${VERSION}-source.zip"
+          if [ -f "${STORED}" ]; then
+            # Compare contents, not bytes: git archive stamps every entry with the
+            # commit time, and the commit that adds the zip is a later commit.
+            if diff -q <(unzip -Z1 "${STORED}" | sort) <(unzip -Z1 "${TMP}" | sort) > /dev/null; then
+              echo "Stored archive ${STORED} lists the same files as the tagged tree."
+            else
+              echo "::warning::${STORED} lists different files than the tagged tree; attaching the freshly generated archive — regenerate the stored copy with scripts/package-source.sh ${VERSION}"
+            fi
+          else
+            echo "::warning::${STORED} is missing — run scripts/package-source.sh ${VERSION} and commit it so the repository keeps every release's source."
+          fi
+          cp "${TMP}" "dist/lifesteal-effect-${VERSION}-source.zip"
+          ls -l dist
 
-      - name: Extract changelog section
-        id: notes
+      - name: Check changelog file is in the repository
         run: |
           set -eu
-          awk -v ver="${{ steps.version.outputs.version }}" '
-            # Match "## ... 1.2.4" only, so 1.2.4 does not also match a
-            # later "## ... 1.2.40" heading.
-            $0 ~ ("^## .* " ver "([^0-9]|$)") { print; capture = 1; next }
-            capture && /^## / { exit }
-            capture { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "See CHANGELOG.md for details." > release-notes.md
-          fi
-          cat release-notes.md
+          VERSION="${{ steps.version.outputs.version }}"
+          echo "changelogs/v${VERSION}.md is the canonical changelog for this release:"
+          head -n 3 "changelogs/v${VERSION}.md"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -166,7 +179,7 @@ jobs:
             dist/lifesteal-${{ steps.version.outputs.version }}-forge.jar
             dist/lifesteal-${{ steps.version.outputs.version }}-fabric.jar
             dist/lifesteal-${{ steps.version.outputs.version }}-neoforge.jar
-            lifesteal-effect-${{ steps.version.outputs.version }}-source.zip
+            dist/lifesteal-effect-${{ steps.version.outputs.version }}-source.zip
           fail_on_unmatched_files: true
 
       - name: Delete helper release branch
