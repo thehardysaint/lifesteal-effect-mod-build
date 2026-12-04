@@ -1,6 +1,7 @@
 .gradle/
 build/
 run/
+run-data/
 out/
 .idea/
 *.iml
@@ -12,3 +13,8 @@ out/
 .project
 .settings/
 bin/
+# multi-loader build outputs
+forge/build/
+fabric/build/
+neoforge/build/
+dist/

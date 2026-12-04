@@ -1,5 +1,25 @@
 # Changelog
 
+## Lifesteal Effect 1.2.4 — One Mod, Three Loaders
+
+Lifesteal Effect now ships as three jars built from a single implementation: Minecraft Forge 1.20.1, NeoForge 1.20.1 and Fabric 1.20.1. Gameplay, filtering and the HUD overlay are byte-for-byte the same on all three.
+
+Restructured the project into a shared `common/` module plus one Gradle build per loader (`forge/`, `neoforge/`, `fabric/`). The healing rules (`LifestealHealer`), the config snapshot (`LifestealSettings`), the HUD renderer (`LifestealHud`), the popup queue (`HealPopups`) and the effect class are no longer duplicated per loader; each build compiles them together with its own thin glue.
+
+Added the Fabric build: a mixin around `LivingEntity#actuallyHurt` as the damage hook (Fabric API 1.20.1 has no "after damage" event), Fabric's `HudRenderCallback` for the overlay, a `lifesteal:heal` custom payload for the heal notification, and a JSON config at `config/lifesteal.json` with the same option names, defaults and clamping as the TOML. Requires Fabric API. Because 1.20.1 applies armor/absorption mitigation *inside* `actuallyHurt`, the mixin measures the health actually lost across the method — the same post-mitigation point at which Forge fires `LivingDamageEvent`. On a lethal hit that figure is clamped to the target's remaining health, which is invisible in the default `FLAT` mode and only affects `healPercentageOfDamage` on overkill.
+
+Added the NeoForge 1.20.1 build: NeoForge 47.1.x is a fork of Forge 47.1 that reports itself to the loader as `forge 47.1.106`, so its jar is compiled against the Forge 47.1 API and asks for `forge [47.1,)`. The plain Forge jar asks for `[47.4.27,)` and is therefore rejected by NeoForge — that asymmetry is the reason a second Forge-API jar exists at all, and the two jars contain the same classes.
+
+Build system: each loader is an independent Gradle build driven by one `mod_version` in the root `gradle.properties`; `build.bat` builds all three. CI builds the three loaders as separate matrix jobs so one broken loader cannot hide another, and `scripts/verify-jar.sh` now fails a build unless every jar contains the shared classes, the loader entry points, correct metadata (version and dependency range) and, for Fabric, a mixin refmap that actually maps `actuallyHurt`.
+
+Release workflow: builds every loader, refuses to publish unless all three jars exist and pass verification, and attaches `lifesteal-<version>-forge.jar`, `lifesteal-<version>-neoforge.jar`, `lifesteal-<version>-fabric.jar` and the source archive to the GitHub Release.
+
+Removed the checked-in `artifacts/` binaries (1.2.2); release assets are the distribution channel now that there are three jars per version.
+
+Documented the per-loader install steps, the Fabric JSON config and its differences from the TOML, and extended the manual test checklist with NeoForge/Fabric specific checks.
+
+Released for Minecraft 1.20.1 (Forge 47.4.27, NeoForge 47.1.x, Fabric 1.20.1).
+
 ## Lifesteal Effect 1.2.3 — HUD & Config Fixes
 
 Kept the HUD popup off open screens: the overlay layer is drawn behind the inventory, chat, pause menu and death screen too, so a heal popup could float on top of a GUI. The overlay now skips rendering while any screen is open (the heal itself is unchanged, and queued popups simply expire).
