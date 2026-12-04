@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the release-notes body for a version from changelogs/v<version>.md.
 #
-#   ./scripts/release-notes.sh 1.2.5 [output-file]
+#   ./scripts/release-notes.sh 1.2.5 [output-file] [ref]
 #
 # The body is the per-release changelog verbatim (it already starts with the
 # yellow fun line) plus a footer linking to that exact file on GitHub at the
@@ -9,7 +9,7 @@
 # the result, so the same text can be pasted into CurseForge/Modrinth.
 set -euo pipefail
 
-version="${1:?usage: release-notes.sh <version> [output-file]}"
+version="${1:?usage: release-notes.sh <version> [output-file] [ref]}"
 version="${version#v}"
 notes="changelogs/v${version}.md"
 
@@ -18,8 +18,11 @@ if [ ! -s "$notes" ]; then
   exit 1
 fi
 
+# <ref> defaults to the release tag; pass "main" to point at the current branch
+# when backfilling changelogs for releases that predate changelogs/.
+ref="${3:-v${version}}"
 repo="${GITHUB_REPOSITORY:-thehardysaint/lifesteal-effect-mod-build}"
-url="https://github.com/${repo}/blob/v${version}/changelogs/v${version}.md"
+url="https://github.com/${repo}/blob/${ref}/changelogs/v${version}.md"
 out="${2:-build/release-notes-v${version}.md}"
 
 mkdir -p "$(dirname "$out")"

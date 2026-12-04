@@ -1,5 +1,9 @@
 # Lifesteal Effect — Minecraft 1.20.1 (Forge · NeoForge · Fabric)
 
+[![Build](https://github.com/thehardysaint/lifesteal-effect-mod-build/actions/workflows/build.yml/badge.svg)](https://github.com/thehardysaint/lifesteal-effect-mod-build/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/thehardysaint/lifesteal-effect-mod-build?label=latest%20release&color=d29922)](https://github.com/thehardysaint/lifesteal-effect-mod-build/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A lightweight, configurable multi-loader mod that adds one status effect: **Lifesteal Effect**. When a player carrying the effect deals positive damage to a living entity, the player is healed by an amount derived from the effect's amplifier and the mod's config. The effect works for melee attacks and player-owned projectiles (arrows, tridents), and every gameplay value can be tuned without rebuilding the mod. Since 1.2.1, each lifesteal heal also pops a bouncing heart + a red "+N" HP indicator in the top-right corner of the health bar — a pure HUD draw, no potion effect. Since 1.2.5 the mod answers to `/lifesteal status` and `/lifesteal reload`, so you can read or reload the config without leaving the world.
 
 - **Game:** Minecraft Java Edition 1.20.1
