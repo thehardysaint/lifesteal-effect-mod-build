@@ -1,5 +1,29 @@
 # Changelog
 
+## Lifesteal Effect 1.2.3 — HUD & Config Fixes
+
+Kept the HUD popup off open screens: the overlay layer is drawn behind the inventory, chat, pause menu and death screen too, so a heal popup could float on top of a GUI. The overlay now skips rendering while any screen is open (the heal itself is unchanged, and queued popups simply expire).
+
+Made the "+N" popup report the HP actually restored instead of the requested heal. `Player.heal()` always clamps to max health, so with `respectMaxHealth = false` a 6 HP hit used to show a "+6" even when only 2 HP could be gained.
+
+Stopped tiny heals from printing "+0": with `popupShowDecimal = false`, the default 0.5 HP heal rounded to zero and looked broken. A heal that rounds to 0 now falls back to one decimal ("+0.5").
+
+Clamped the popup and heart to the window edge, so a narrow window or a high GUI scale no longer clips the "+N" text off the right side of the screen.
+
+Clamped event ages to zero, so a backwards system-clock jump can no longer freeze popups on screen indefinitely.
+
+Raised the `healPercentageOfDamage` range from 1.0 to 10.0. Values above 1.0 (e.g. 1.5 = 150% of damage dealt) used to be silently rejected/clamped by the config spec, which made high-lifesteal builds impossible to configure.
+
+Added the Warden to `blacklistBosses`, alongside the Ender Dragon, Wither and Elder Guardian.
+
+Clamped non-finite heal values from extreme config entries (e.g. an absurd `healBaseAmount`), which used to widen to infinity and print "+Infinity" in the popup.
+
+Documented that `overlayEnabled` acts as both a server-side master switch for the packets and a per-client switch for drawing, and clarified which config sections are read client-side.
+
+Release workflow: the changelog section is now matched on the exact version heading, so releasing 1.2.3 can never pick up a future 1.2.30 section.
+
+Released for Minecraft 1.20.1 Forge.
+
 ## Lifesteal Effect 1.2.2 — Correctness & Performance Pass
 
 Fixed the `onlySelf` option, which was defined and documented in 1.2.1 but never read by any code. It now works: `true` (default) sends the HUD notification to the attacker only, `false` also sends it to players within 32 blocks in the same dimension.

@@ -92,7 +92,9 @@ jobs:
         run: |
           set -eu
           awk -v ver="${{ steps.version.outputs.version }}" '
-            $0 ~ "^## .*" ver { print; capture = 1; next }
+            # Match "## ... 1.2.3" only, so 1.2.3 does not also match a
+            # later "## ... 1.2.30" heading.
+            $0 ~ ("^## .* " ver "([^0-9]|$)") { print; capture = 1; next }
             capture && /^## / { exit }
             capture { print }
           ' CHANGELOG.md > release-notes.md
