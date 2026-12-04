@@ -31,6 +31,8 @@ public final class FabricConfig {
             FabricLoader.getInstance().getConfigDir().resolve("lifesteal.json");
 
     private static Data data = new Data();
+    /** Snapshot handed to the shared code; rebuilt whenever the file is (re)loaded. */
+    private static LifestealSettings cached = LifestealSettings.defaults();
 
     private FabricConfig() {
     }
@@ -49,11 +51,13 @@ public final class FabricConfig {
             }
             parsed.normalize();
             data = parsed;
+            cached = data.toSettings();
         } catch (IOException | JsonSyntaxException e) {
             // Never let a broken config take the game down: keep the defaults,
             // log loudly, and leave the bad file on disk for the user to fix.
             LOGGER.error("[lifesteal] Could not read {} — using defaults", PATH, e);
             data = new Data();
+            cached = LifestealSettings.defaults();
         }
     }
 
@@ -62,14 +66,20 @@ public final class FabricConfig {
         try {
             Files.createDirectories(PATH.getParent());
             Files.writeString(PATH, GSON.toJson(data), StandardCharsets.UTF_8);
+            cached = data.toSettings();
         } catch (IOException e) {
             LOGGER.error("[lifesteal] Could not write {}", PATH, e);
         }
     }
 
-    /** Current values as the loader-independent snapshot the shared code consumes. */
+    /**
+     * Current values as the loader-independent snapshot the shared code consumes.
+     *
+     * <p>Cached: the snapshot is rebuilt when the file is loaded or saved, so the
+     * per-hit and per-frame callers do not allocate anything.</p>
+     */
     public static LifestealSettings settings() {
-        return data.toSettings();
+        return cached;
     }
 
     /** On-disk shape of the JSON file. Field names are the option names. */

@@ -51,7 +51,9 @@ case "$loader" in
 
     toml="$(unzip -p "$jar" META-INF/mods.toml)"
     printf '%s\n' "--- mods.toml ---" "$toml" "-----------------"
-    printf '%s\n' "$toml" | grep -q "version=\"${version}\"" \
+    # Allow optional whitespace around "=" so a formatting change in the template
+    # cannot silently pass.
+    printf '%s\n' "$toml" | grep -qE "^[[:space:]]*version[[:space:]]*=[[:space:]]*\"${version}\"" \
       || fail "mods.toml does not declare version ${version}"
     printf '%s\n' "$toml" | grep -q 'modLoader="javafml"' \
       || fail "mods.toml is missing modLoader=\"javafml\""
@@ -80,10 +82,26 @@ case "$loader" in
 
     fmj="$(unzip -p "$jar" fabric.mod.json)"
     printf '%s\n' "--- fabric.mod.json ---" "$fmj" "-----------------------"
-    printf '%s\n' "$fmj" | grep -q "\"version\": \"${version}\"" \
-      || fail "fabric.mod.json does not declare version ${version}"
-    printf '%s\n' "$fmj" | grep -q '"id": "lifesteal"' \
-      || fail "fabric.mod.json does not declare id lifesteal"
+    # Parse the JSON rather than grepping it, so formatting cannot mask a wrong
+    # version or mod id.
+    printf '%s\n' "$fmj" | python3 -c '
+import json, sys
+expected_version, expected_id = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(sys.stdin)
+except Exception as exc:  # noqa: BLE001
+    print("::error::fabric.mod.json is not valid JSON: %s" % exc)
+    sys.exit(1)
+if data.get("version") != expected_version:
+    print("::error::fabric.mod.json declares version %r, expected %r"
+          % (data.get("version"), expected_version))
+    sys.exit(1)
+if data.get("id") != expected_id:
+    print("::error::fabric.mod.json declares id %r, expected %r"
+          % (data.get("id"), expected_id))
+    sys.exit(1)
+' "${version}" "lifesteal" \
+      || fail "fabric.mod.json metadata check failed"
     # The refmap must actually map the mixin's official-mapping target.
     if ! unzip -p "$jar" lifesteal.refmap.json | grep -q "actuallyHurt"; then
       fail "lifesteal.refmap.json has no mapping for actuallyHurt — the mixin would not apply in production"
