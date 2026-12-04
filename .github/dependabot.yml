@@ -1,8 +1,46 @@
 version: 2
 updates:
+  # Actions in .github/workflows (checkout, setup-java, cache, artifact upload/download).
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
     commit-message:
       prefix: "ci"
+    open-pull-requests-limit: 5
+
+  # Each loader is an independent Gradle build, so each gets its own entry.
+  # These track the loader API / Gradle plugin versions in the build.gradle files
+  # and the loader versions in the root gradle.properties.
+  - package-ecosystem: "gradle"
+    directory: "/forge"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "build(forge)"
+    open-pull-requests-limit: 3
+    groups:
+      gradle-deps:
+        patterns: ["*"]
+
+  - package-ecosystem: "gradle"
+    directory: "/neoforge"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "build(neoforge)"
+    open-pull-requests-limit: 3
+    groups:
+      gradle-deps:
+        patterns: ["*"]
+
+  - package-ecosystem: "gradle"
+    directory: "/fabric"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "build(fabric)"
+    open-pull-requests-limit: 3
+    groups:
+      gradle-deps:
+        patterns: ["*"]
