@@ -1,9 +1,10 @@
 name: Release
 
 # Publishing a release is now just a tag push:
-#   git tag -a v1.2.2 -m "Lifesteal Effect 1.2.2" && git push origin v1.2.2
-# The workflow builds the jar, packages a source archive, extracts the matching
-# CHANGELOG section and creates the GitHub Release with both files attached.
+#   git tag -a v1.2.4 -m "Lifesteal Effect 1.2.4" && git push origin v1.2.4
+# The workflow builds the Forge, Fabric and NeoForge jars, packages a source
+# archive, extracts the matching CHANGELOG section and creates the GitHub
+# Release with all four files attached.
 # It can also be run manually from the Actions tab (version defaults to
 # mod_version in gradle.properties, and must match it).
 
@@ -12,14 +13,14 @@ on:
     tags:
       - 'v*'
     # Equivalent entry point for environments/tools that can push branches but
-    # not tags: pushing a branch named v1.2.2 releases 1.2.2 (the release action
+    # not tags: pushing a branch named v1.2.4 releases 1.2.4 (the release action
     # creates the tag on the released commit, then the branch is deleted below).
     branches:
       - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.2.2). Leave empty to use mod_version from gradle.properties.'
+        description: 'Release version (e.g. 1.2.4). Leave empty to use mod_version from gradle.properties.'
         required: false
         type: string
 
@@ -27,8 +28,63 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build:
+    name: build (${{ matrix.loader }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        loader: [ forge, fabric, neoforge ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/manual
+          key: ${{ runner.os }}-gradle-${{ matrix.loader }}-${{ hashFiles('gradle.properties', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-${{ matrix.loader }}-
+            ${{ runner.os }}-gradle-
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build (${{ matrix.loader }})
+        run: ./gradlew -p ${{ matrix.loader }} build --no-daemon --stacktrace
+
+      - name: Collect jar
+        run: |
+          set -eu
+          VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          mkdir -p dist
+          JAR="$(ls ${{ matrix.loader }}/build/libs/*.jar | grep -v -- '-sources' | head -n1)"
+          cp "$JAR" "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
+          unzip -l "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" | tail -20
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.loader }}
+          path: dist/*.jar
+          if-no-files-found: error
+
+  release:
+    name: create release
+    needs: build
+    runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -56,44 +112,43 @@ jobs:
             exit 1
           fi
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Download loader jars
+        uses: actions/download-artifact@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          pattern: jar-*
+          path: dist
+          merge-multiple: true
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.gradle/manual
-          key: ${{ runner.os }}-gradle-release-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-release-
-            ${{ runner.os }}-gradle-
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Build jar
-        run: ./gradlew build --no-daemon --stacktrace
+      - name: Verify three loader jars
+        run: |
+          set -eu
+          ls -l dist
+          for loader in forge fabric neoforge; do
+            jar="dist/lifesteal-${{ steps.version.outputs.version }}-${loader}.jar"
+            if [ ! -f "$jar" ]; then
+              echo "::error::Missing $jar — the ${loader} build did not produce a jar."
+              exit 1
+            fi
+            echo "--- ${jar} ---"
+            unzip -l "$jar" | grep -E "mods.toml|fabric.mod.json|lifesteal.mixins.json|LifestealHealer.class" || true
+          done
 
       - name: Package source archive
         run: |
           set -eu
           zip -qr "lifesteal-effect-${{ steps.version.outputs.version }}-source.zip" \
             .github .gitattributes .gitignore CHANGELOG.md CONTRIBUTING.md LICENSE README.md \
-            build.bat build.gradle gradle gradle.properties gradlew gradlew.bat settings.gradle src
+            build.bat gradle gradle.properties gradlew gradlew.bat \
+            common forge fabric neoforge \
+            -x '*/build/*' '*/run/*' '*/.gradle/*'
 
       - name: Extract changelog section
         id: notes
         run: |
           set -eu
           awk -v ver="${{ steps.version.outputs.version }}" '
-            # Match "## ... 1.2.3" only, so 1.2.3 does not also match a
-            # later "## ... 1.2.30" heading.
+            # Match "## ... 1.2.4" only, so 1.2.4 does not also match a
+            # later "## ... 1.2.40" heading.
             $0 ~ ("^## .* " ver "([^0-9]|$)") { print; capture = 1; next }
             capture && /^## / { exit }
             capture { print }
@@ -110,7 +165,9 @@ jobs:
           name: Lifesteal Effect v${{ steps.version.outputs.version }}
           body_path: release-notes.md
           files: |
-            build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
+            dist/lifesteal-${{ steps.version.outputs.version }}-forge.jar
+            dist/lifesteal-${{ steps.version.outputs.version }}-fabric.jar
+            dist/lifesteal-${{ steps.version.outputs.version }}-neoforge.jar
             lifesteal-effect-${{ steps.version.outputs.version }}-source.zip
           fail_on_unmatched_files: true
 
@@ -124,28 +181,3 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/${GITHUB_REF_NAME}" \
             || echo "Branch cleanup skipped (already gone or not permitted)."
-
-      # Optional CurseForge / Modrinth publishing. Uncomment after setting the
-      # CURSEFORGE_API_TOKEN / MODRINTH_API_TOKEN repository secrets and filling
-      # in the project ids. The jar path is version-agnostic on purpose.
-      # - name: Publish to CurseForge
-      #   uses: itsmeow/curseforge-upload@v3
-      #   with:
-      #     token: ${{ secrets.CURSEFORGE_API_TOKEN }}
-      #     project_id: <YOUR_PROJECT_ID>
-      #     game-endpoints: minecraft
-      #     file-path: build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
-      #     changelog-type: markdown
-      #     changelog: See GitHub Release notes.
-
-      # - name: Publish to Modrinth
-      #   uses: Kir-Antipov/mc-publish@v3.3
-      #   with:
-      #     modrinth-id: <YOUR_MODRINTH_ID>
-      #     modrinth-token: ${{ secrets.MODRINTH_API_TOKEN }}
-      #     files: build/libs/lifesteal-${{ steps.version.outputs.version }}.jar
-      #     name: Lifesteal Effect v${{ steps.version.outputs.version }}
-      #     version: ${{ steps.version.outputs.version }}
-      #     version-type: release
-      #     loaders: forge
-      #     game-versions: 1.20.1

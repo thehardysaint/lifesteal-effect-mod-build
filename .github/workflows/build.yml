@@ -1,5 +1,9 @@
 name: Build
 
+# Lifesteal Effect is a multi-loader mod: forge/ and neoforge/ are ForgeGradle
+# builds (NeoForge 1.20.1 shares the Forge 47.1 API), fabric/ is a Loom build.
+# Each loader is built in its own job so one broken loader never hides another.
+
 on:
   push:
     branches: [ main, master ]
@@ -17,7 +21,13 @@ permissions:
 
 jobs:
   build:
+    name: build (${{ matrix.loader }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [ forge, fabric, neoforge ]
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,27 +45,38 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.gradle/manual
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-gradle-${{ matrix.loader }}-${{ hashFiles('gradle.properties', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
+            ${{ runner.os }}-gradle-${{ matrix.loader }}-
             ${{ runner.os }}-gradle-
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build with Gradle
-        run: ./gradlew build --no-daemon --stacktrace
+      - name: Build (${{ matrix.loader }})
+        run: ./gradlew -p ${{ matrix.loader }} build --no-daemon --stacktrace
 
-      - name: Upload build artifacts
+      - name: Collect jar
+        run: |
+          set -eu
+          VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          mkdir -p dist
+          JAR="$(ls ${{ matrix.loader }}/build/libs/*.jar | grep -v -- '-sources' | head -n1)"
+          cp "$JAR" "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
+          echo "Built dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar"
+          unzip -l "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" | tail -20
+
+      - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
-          name: lifesteal-effect-jar
-          path: build/libs/*.jar
+          name: jar-${{ matrix.loader }}
+          path: dist/*.jar
           if-no-files-found: error
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
-          path: build/reports/
+          name: test-reports-${{ matrix.loader }}
+          path: ${{ matrix.loader }}/build/reports/
           if-no-files-found: ignore

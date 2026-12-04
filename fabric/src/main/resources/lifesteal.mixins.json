@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hardysaint.lifesteal.fabric.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "lifesteal.refmap.json",
+  "mixins": [
+    "LivingEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

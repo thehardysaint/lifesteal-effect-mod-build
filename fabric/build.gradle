@@ -1,0 +1,81 @@
+plugins {
+    id 'fabric-loom' version '1.7-SNAPSHOT'
+    id 'java'
+}
+
+// ---------------------------------------------------------------------------
+// Fabric 1.20.1 build.
+//
+// Fabric uses Mojang's official mappings (the same names Forge/NeoForge use),
+// which is what lets the three loader builds share ../common without any
+// mapping translation. Gameplay is identical; the loader glue differs:
+//   - the damage hook is a mixin on LivingEntity#actuallyHurt (Fabric API has no
+//     "after damage" event on 1.20.1),
+//   - the HUD hook is Fabric's HudRenderCallback,
+//   - the heal notification travels as a custom payload on lifesteal:heal,
+//   - configuration is a JSON file (config/lifesteal.json) instead of TOML.
+// ---------------------------------------------------------------------------
+def rootProps = new Properties()
+file('../gradle.properties').withInputStream { rootProps.load(it) }
+def prop = { String key -> rootProps.getProperty(key).trim() }
+
+version = prop('mod_version')
+group = 'com.hardysaint.lifesteal'
+base {
+    archivesName = prop('mod_id')
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${prop('minecraft_version')}"
+    mappings loom.officialMojangMappings()
+
+    modImplementation "net.fabricmc:fabric-loader:${prop('fabric_loader_version')}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${prop('fabric_api_version')}"
+}
+
+loom {
+    mixin {
+        // Loom generates the refmap that maps the mixin's official-mapping names
+        // onto the intermediary names used at runtime.
+        defaultRefmapName = 'lifesteal.refmap.json'
+    }
+}
+
+sourceSets.main.java.srcDir file('../common/src/main/java')
+sourceSets.main.resources.srcDir file('../common/src/main/resources')
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'loader_version', prop('fabric_loader_version')
+    inputs.property 'minecraft_version', prop('minecraft_version')
+
+    filesMatching('fabric.mod.json') {
+        expand(
+                version: project.version,
+                loader_version: prop('fabric_loader_version'),
+                minecraft_version: prop('minecraft_version')
+        )
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'     : prop('mod_id'),
+                'Specification-Vendor'    : 'hardysaint',
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : 'hardysaint',
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}

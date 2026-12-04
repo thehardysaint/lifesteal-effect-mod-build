@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+issueTrackerURL="https://github.com/thehardysaint/lifesteal-effect-mod-build/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name} (Forge)"
+logoFile="icon.png"
+authors="hardysaint"
+description='''
+Adds a lightweight, configurable Lifesteal status effect for Minecraft 1.20.1.
+
+When a player with the Lifesteal Effect deals positive damage to a living entity, the player is healed by a configurable amount based on the effect's amplifier. Supports melee attacks and player-owned projectiles. All gameplay values are tunable through the Forge config file (config/lifesteal-common.toml).
+
+This is the MinecraftForge 1.20.1 build. Separate Fabric and NeoForge 1.20.1 builds are published alongside it — install only the one that matches your loader.
+'''
+
+[[dependencies.${mod_id}]]
+modId="forge"
+mandatory=true
+versionRange="[${forge_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+mandatory=true
+versionRange="[${minecraft_version},1.20.2)"
+ordering="NONE"
+side="BOTH"
