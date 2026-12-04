@@ -11,18 +11,24 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Bridge called by the {@code LivingEntity} mixin.
  *
- * <p>The mixin fires at the head of {@code LivingEntity#actuallyHurt}, i.e. once
- * the hit has passed every vanilla immunity/armor/absorption check and the final
- * amount is about to be subtracted. That is the closest Fabric equivalent of
- * Forge's {@code LivingDamageEvent} at {@code EventPriority.LOWEST}, so the three
- * builds share one set of rules.</p>
+ * <p>The mixin measures the health a living entity actually lost across
+ * {@code LivingEntity#actuallyHurt} — the same point at which Forge fires
+ * {@code LivingDamageEvent} (after armor, enchantment and absorption mitigation,
+ * immediately before the final {@code setHealth}). That makes this the closest
+ * Fabric equivalent of the Forge hook, so the three builds share one set of
+ * rules.</p>
+ *
+ * <p>One documented deviation: on a lethal hit the target's health floors at
+ * zero, so the "damage" seen here is clamped to its remaining health. With the
+ * default {@code FLAT} heal mode this makes no difference at all; it only shows
+ * up when {@code healPercentageOfDamage} is enabled and the hit overkills.</p>
  */
 public final class FabricHooks {
 
     private FabricHooks() {
     }
 
-    /** Called from the mixin for every living entity that is about to take damage. */
+    /** Called from the mixin for every living entity that actually lost health to a hit. */
     public static void onLivingDamage(LivingEntity target, DamageSource source, float amount) {
         // Cheap early outs, in order of cost: server side, player attacker, then config.
         if (!(target.level() instanceof ServerLevel)) {
