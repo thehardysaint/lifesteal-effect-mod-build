@@ -13,7 +13,7 @@ plugins {
 //     "after damage" event on 1.20.1),
 //   - the HUD hook is Fabric's HudRenderCallback,
 //   - the heal notification travels as a custom payload on lifesteal:heal,
-//   - configuration is a JSON file (config/lifesteal.json) instead of TOML.
+//   - configuration is a JSON5 file (config/lifesteal.json5, comments allowed) instead of TOML.
 // ---------------------------------------------------------------------------
 def rootProps = new Properties()
 file('../gradle.properties').withInputStream { rootProps.load(it) }

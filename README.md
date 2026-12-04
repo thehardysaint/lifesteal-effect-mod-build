@@ -1,6 +1,6 @@
 # Lifesteal Effect — Minecraft 1.20.1 (Forge · NeoForge · Fabric)
 
-A lightweight, configurable multi-loader mod that adds one status effect: **Lifesteal Effect**. When a player carrying the effect deals positive damage to a living entity, the player is healed by an amount derived from the effect's amplifier and the mod's config. The effect works for melee attacks and player-owned projectiles (arrows, tridents), and every gameplay value can be tuned without rebuilding the mod. Since 1.2.1, each lifesteal heal also pops a bouncing heart + a red "+N" HP indicator in the top-right corner of the health bar — a pure HUD draw, no potion effect.
+A lightweight, configurable multi-loader mod that adds one status effect: **Lifesteal Effect**. When a player carrying the effect deals positive damage to a living entity, the player is healed by an amount derived from the effect's amplifier and the mod's config. The effect works for melee attacks and player-owned projectiles (arrows, tridents), and every gameplay value can be tuned without rebuilding the mod. Since 1.2.1, each lifesteal heal also pops a bouncing heart + a red "+N" HP indicator in the top-right corner of the health bar — a pure HUD draw, no potion effect. Since 1.2.5 the mod answers to `/lifesteal status` and `/lifesteal reload`, so you can read or reload the config without leaving the world.
 
 - **Game:** Minecraft Java Edition 1.20.1
 - **Loaders:** Minecraft Forge 47.4.27 · NeoForge 1.20.1 (47.1.x) · Fabric (loader 0.16.14+, Fabric API 0.92.12+1.20.1)
@@ -65,7 +65,7 @@ Because everything happens server-side, the effect behaves identically in single
 1. Install **Fabric Loader 0.16.14+** for 1.20.1.
 2. Install **Fabric API** (0.92.12+1.20.1 or newer for 1.20.1) — required: networking and HUD rendering come from it.
 3. Drop `lifesteal-<version>-fabric.jar` into `mods/`.
-4. Launch once: the mod writes `config/lifesteal.json` (JSON, because Fabric has no built-in config API).
+4. Launch once: the mod writes `config/lifesteal.json5` — JSON, because Fabric has no built-in config API, but with `//` and `/* */` comments allowed and a short header explaining the file. A `config/lifesteal.json` from 1.2.4 or older is read and migrated on first launch.
 
 Only compiled jars belong in `mods/` — source archives are ignored by the loaders.
 
@@ -94,14 +94,34 @@ To remove it:
 
 ---
 
+## Commands (1.2.5+)
+
+One command, identical on all three loaders.
+
+| Command | Permission | What it does |
+|---|---|---|
+| `/lifesteal status` | everyone | Prints all live settings, the config file path, and your own Lifesteal level and remaining duration. |
+| `/lifesteal reload` | level 2 (operator) | Re-reads the config file. On Fabric that is a real re-parse; on Forge/NeoForge the config watcher has already applied the edit, so the command confirms the live values instead. |
+
+Example:
+
+```mcfunction
+/lifesteal status
+/lifesteal reload
+```
+
+Reloading prints the values that are now in effect (`enabled`, `healMode`, `healBaseAmount`,
+`healPerAmplifier`, `overlayEnabled`), so you can confirm an edit without opening the file again.
+If a reload fails, the previous settings stay in use and the error is written to the log.
+
 ## Configuration
 
 Every option below exists in **all three builds** with the same name and default. Only the file format differs:
 
 - **Forge / NeoForge:** `config/lifesteal-common.toml` (TOML sections, Forge-validated ranges)
-- **Fabric:** `config/lifesteal.json` (the same option names grouped into objects: `healing`, `sources`, `limits`, `visual`; values are clamped on load)
+- **Fabric:** `config/lifesteal.json5` (the same option names grouped into objects: `healing`, `sources`, `limits`, `visual`; values are clamped on load, and `//` / `/* */` comments are allowed)
 
-Restart the game/server after editing (Fabric has no config-reload hook; Forge/NeoForge read the file at startup too).
+Apply an edit with `/lifesteal reload` (operator) — on Fabric that re-reads the file, on Forge/NeoForge it confirms the values the config watcher has already applied. A restart always works too. `/lifesteal status` prints every live value, so you can check what is actually in effect instead of guessing.
 
 ### `[general]`
 
@@ -189,8 +209,8 @@ popupShowDecimal = false
 onlySelf = true
 ```
 
-```json
-// Fabric — config/lifesteal.json (same values, JSON shape)
+```json5
+// Fabric — config/lifesteal.json5 (same values, JSON shape; comments allowed)
 {
   "enabled": true,
   "healing": {
@@ -253,20 +273,37 @@ The included `gradlew` bootstraps Gradle 8.8 into `~/.gradle/manual` on first ru
 
 ### Releasing
 
+Every release keeps two artefacts in the repository, so the history stays readable without
+GitHub's release page:
+
+- `changelogs/v<version>.md` — the combined Forge/NeoForge/Fabric changelog for that version,
+  starting with the yellow fun line. This is also the GitHub release body.
+- `sources/lifesteal-effect-<version>-source.zip` — the tagged source tree, archived.
+
+Steps:
+
 1. Bump `mod_version` in `gradle.properties` (one number drives all three jars).
-2. Add a matching `## Lifesteal Effect <version> — <title>` section to `CHANGELOG.md` (the release body is extracted from it).
-3. Push the tag:
+2. Write `changelogs/v<version>.md` in the house style (see `changelogs/v1.2.5.md`): fun line,
+   `# Lifesteal Effect vX.Y.Z — <title>`, intro, `## What's New`, `## Features`,
+   `## Requirements`, `## How to Install`, `## How to Use`, `## Technical Notes`, `## Feedback`.
+3. Archive the source: `./scripts/package-source.sh <version>` and commit the zip.
+4. Push the tag:
 
 ```bash
-git tag -a v1.2.4 -m "Lifesteal Effect 1.2.4" && git push origin v1.2.4
+git tag -a v1.2.5 -m "Lifesteal Effect 1.2.5" && git push origin v1.2.5
 ```
 
-`release.yml` builds all three loaders in parallel, verifies each jar's contents, packages a source archive, and creates the GitHub Release with `lifesteal-<version>-forge.jar`, `-neoforge.jar`, `-fabric.jar` and the source zip. It can also be started manually from the Actions tab with an explicit version (it must match `mod_version`).
+`release.yml` then builds all three loaders in parallel, verifies each jar, renders the release
+body with `scripts/release-notes.sh` (changelog + a link to `changelogs/v<version>.md` at the
+tag), archives the tagged tree, and publishes a release with exactly four files: the three
+loader jars and the source zip. It refuses to publish if `changelogs/v<version>.md` is missing
+or if `mod_version` does not match the tag. It can also be started manually from the Actions tab
+with an explicit version.
 
 ### Continuous integration
 
 - **`build.yml`** — on every push and pull request (and manually). A matrix job builds **forge**, **fabric** and **neoforge** separately, so one broken loader never hides the others, and uploads each jar as an artifact.
-- **`scripts/verify-jar.sh`** — run by both workflows on every built jar. It fails the build unless the jar contains the shared classes (`LifestealHealer`, `LifestealHud`, `HealPopups`, the effect, the lang file, the icon), the loader-specific entry points, metadata that declares the right version and dependency range, and — for Fabric — a mixin refmap that actually maps `actuallyHurt`.
+- **`scripts/verify-jar.sh`** — run by both workflows on every built jar. It fails the build unless the jar contains the shared classes (`LifestealHealer`, `LifestealHud`, `HealPopups`, `LifestealCommand`, the effect, the lang file including the `lifesteal.command.*` strings, the icon), the loader-specific entry points (including the loader's `/lifesteal` registration), metadata that declares the right version and dependency range, and — for Fabric — a mixin refmap that actually maps `actuallyHurt`.
 
 ---
 
@@ -290,6 +327,7 @@ LifestealEffect/
 │  │  ├─ LifestealHealer.java        # all gameplay rules (damage -> heal)
 │  │  ├─ LifestealSettings.java      # immutable config snapshot (records)
 │  │  ├─ effect/LifestealEffect.java # marker MobEffect (category + tint)
+│  │  ├─ command/LifestealCommand.java # /lifesteal status + reload (shared)
 │  │  └─ client/
 │  │     ├─ LifestealHud.java        # HUD render: heart bounce + "+N" popup
 │  │     └─ HealPopups.java          # popup queue + "+N" formatting
@@ -308,6 +346,7 @@ LifestealEffect/
 │     │  ├─ event/LifestealEvents.java    # LivingDamageEvent (LOWEST)
 │     │  ├─ network/ModMessages.java      # SimpleChannel + broadcast radius
 │     │  ├─ network/LifestealHealPacket.java · ClientProxy.java
+│     │  ├─ command/ForgeCommands.java    # RegisterCommandsEvent -> LifestealCommand
 │     │  └─ client/LifestealOverlay.java  # registerAboveAll -> LifestealHud
 │     └─ resources/META-INF/mods.toml
 ├─ neoforge/                         # same sources, Forge 47.1 API, [47.1,) range
@@ -317,19 +356,24 @@ LifestealEffect/
 │  ├─ build.gradle · settings.gradle
 │  └─ src/main/
 │     ├─ java/com/hardysaint/lifesteal/fabric/
-│     │  ├─ LifestealFabric.java      # ModInitializer: effect + config
+│     │  ├─ LifestealFabric.java      # ModInitializer: effect + config + command
 │     │  ├─ LifestealFabricClient.java# payload receiver + HudRenderCallback
-│     │  ├─ FabricConfig.java         # config/lifesteal.json (Gson)
+│     │  ├─ FabricCommands.java       # CommandRegistrationCallback -> LifestealCommand
+│     │  ├─ FabricConfig.java         # config/lifesteal.json5 (Gson + comment strip)
 │     │  ├─ FabricNetwork.java        # lifesteal:heal custom payload
 │     │  ├─ FabricHooks.java          # shared healer + notification
 │     │  └─ mixin/LivingEntityMixin.java
 │     └─ resources/fabric.mod.json · lifesteal.mixins.json
+├─ changelogs/v<version>.md          # one combined changelog per release
+├─ sources/lifesteal-effect-<version>-source.zip   # archived source per release
 ├─ scripts/verify-jar.sh             # CI jar-content verification
+├─ scripts/release-notes.sh          # changelog -> GitHub release body
+├─ scripts/package-source.sh         # git archive -> sources/ zip
 ├─ gradle.properties                 # ONE version + all loader versions
 ├─ build.sh                          # builds + verifies all three jars
 ├─ build.bat                         # same, for Windows
 ├─ gradlew / gradlew.bat             # Gradle 8.8 bootstrapper
-└─ .github/workflows/                 # build.yml (matrix) · release.yml (3 jars)
+└─ .github/workflows/                 # build.yml (matrix) · release.yml (3 jars + source)
 ```
 
 ---
@@ -344,7 +388,7 @@ Run the same list on every loader you ship (Forge, NeoForge, Fabric). Steps 1–
 4. Repeat with amplifier 1 and confirm `1 HP` is restored (default `FLAT` mode).
 5. Repeat with amplifier 2 and confirm `2 HP` is restored.
 6. Fire a player-owned arrow at a mob to verify projectile support.
-7. Set `allowProjectile = false` (`config/lifesteal-common.toml` on Forge/NeoForge, `config/lifesteal.json` on Fabric), restart, and confirm arrows no longer lifesteal.
+7. Set `allowProjectile = false` (`config/lifesteal-common.toml` on Forge/NeoForge, `config/lifesteal.json5` on Fabric), reload or restart, and confirm arrows no longer lifesteal.
 8. Set `blacklistPlayers = true`, restart, hit another player, and confirm no heal.
 9. Set `healPercentageOfDamage = 0.5`, restart, deal a large hit, and confirm the heal scales with damage. Set it to `1.5` and confirm the mod still loads and heals for 150% of the damage dealt.
 10. Repeat steps 2–4 on a dedicated server to verify server-side synchronisation.
@@ -359,6 +403,13 @@ Run the same list on every loader you ship (Forge, NeoForge, Fabric). Steps 1–
 19. Set `blacklistBosses = true`, hit a Warden, and confirm no heal/popup fires.
 20. (1.2.4, Fabric) Confirm the jar loads with Fabric API installed and that removing Fabric API makes the loader report the missing dependency instead of crashing mid-game.
 21. (1.2.4, NeoForge) Confirm `lifesteal-<version>-neoforge.jar` loads on NeoForge 1.20.1, and that `lifesteal-<version>-forge.jar` is rejected there with a Forge-version error (expected — use the right jar).
+22. (1.2.5) Run `/lifesteal status` as a non-operator: it prints every setting, the config path
+    and your effect level/duration, and needs no permission.
+23. (1.2.5) Change `healBaseAmount` in the config, run `/lifesteal reload` as an operator, and
+    confirm the new value is printed and used on the next hit — without restarting.
+24. (1.2.5, Fabric) Add a `// comment` and a trailing comma to `config/lifesteal.json5`, reload,
+    and confirm the config still parses; then break the JSON deliberately and confirm the
+    previous settings stay in use and the log explains why.
 
 ---
 
@@ -366,6 +417,7 @@ Run the same list on every loader you ship (Forge, NeoForge, Fabric). Steps 1–
 
 See [CHANGELOG.md](CHANGELOG.md). Highlights:
 
+- **1.2.5** — `/lifesteal status` and `/lifesteal reload` on all three loaders; the Fabric config moved to comment-capable `config/lifesteal.json5` (older `lifesteal.json` migrates itself); Fabric settings are cached instead of re-parsed per hit; the jar verifier now checks the command classes and lang keys.
 - **1.2.4** — Multi-loader release: one shared implementation compiled into **three jars** (Forge 1.20.1, NeoForge 1.20.1, Fabric 1.20.1). Fabric gets a mixin damage hook, a Fabric API HUD callback, a `lifesteal:heal` payload and a JSON config with the same option names; the NeoForge jar targets the Forge 47.1 API so NeoForge 1.20.1's `forge 47.1.106` satisfies its dependency range. CI and release now build and verify all three.
 - **1.2.3** — HUD and config fixes: the popup no longer draws on top of open screens; it reports the HP actually restored instead of the requested heal, and small heals show "+0.5" instead of "+0"; popups stay inside the window at any GUI scale; `healPercentageOfDamage` accepts values above `1.0`; the Warden counts as a boss for `blacklistBosses`; the release workflow matches the exact changelog heading.
 - **1.2.2** — Correctness and performance pass: the `onlySelf` option now actually works (nearby players see the popup when it is `false`); thrown items and fireballs are classified as projectiles; self-inflicted damage never lifesteals; the HUD overlay does one allocation-free pass per frame and no longer cuts the heart bounce short when its duration exceeds the popup's.

@@ -3,7 +3,7 @@
   "id": "lifesteal",
   "version": "${version}",
   "name": "Lifesteal Effect (Fabric)",
-  "description": "Adds a lightweight, configurable Lifesteal status effect for Minecraft 1.20.1. When a player with the Lifesteal Effect deals positive damage to a living entity, the player is healed by a configurable amount based on the effect's amplifier. This is the Fabric build; configuration lives in config/lifesteal.json.",
+  "description": "Adds a lightweight, configurable Lifesteal status effect for Minecraft 1.20.1. When a player with the Lifesteal Effect deals positive damage to a living entity, the player is healed by a configurable amount based on the effect's amplifier. This is the Fabric build; configuration lives in config/lifesteal.json5 (comments allowed), and the /lifesteal command shows or reloads it in game.",
   "authors": [
     "hardysaint"
   ],

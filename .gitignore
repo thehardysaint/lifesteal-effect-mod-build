@@ -18,3 +18,5 @@ forge/build/
 fabric/build/
 neoforge/build/
 dist/
+# release-notes output from scripts/release-notes.sh
+build/

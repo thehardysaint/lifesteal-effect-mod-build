@@ -10,8 +10,8 @@ import net.minecraft.world.effect.MobEffect;
 /**
  * Fabric entry point for Lifesteal Effect.
  *
- * <p>Registers the {@code lifesteal:lifesteal} status effect and loads the JSON
- * config. The damage hook lives in a mixin
+ * <p>Registers the {@code lifesteal:lifesteal} status effect, loads the JSON5
+ * config and registers the {@code /lifesteal} command. The damage hook lives in a mixin
  * ({@code com.hardysaint.lifesteal.fabric.mixin.LivingEntityMixin}) because
  * Fabric API 1.20.1 has no "after damage" event; the HUD and the network
  * receiver are registered client-side in {@link LifestealFabricClient}.</p>
@@ -32,5 +32,6 @@ public final class LifestealFabric implements ModInitializer {
     public void onInitialize() {
         effect = Registry.register(BuiltInRegistries.MOB_EFFECT, EFFECT_ID, new LifestealEffect());
         FabricConfig.load();
+        FabricCommands.register();
     }
 }

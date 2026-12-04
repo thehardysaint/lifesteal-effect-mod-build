@@ -14,37 +14,68 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Fabric configuration, stored as {@code config/lifesteal.json}.
+ * Fabric configuration, stored as {@code config/lifesteal.json5}.
  *
- * <p>Fabric has no built-in config API, so this is a small Gson-backed JSON file
- * written with defaults on first launch. The option names and defaults mirror
- * the Forge/NeoForge TOML so the three builds behave identically; only the file
- * format (JSON instead of TOML) and the location differ. Edit the file and
- * restart the game/server to apply changes.</p>
+ * <p>Fabric has no built-in config API, so this is a small Gson-backed file with
+ * a hand-written default and a comment-tolerant reader: {@code //} line comments
+ * and {@code /* *}{@code /} block comments are stripped before parsing, and
+ * trailing commas are tolerated. That keeps the file self-documenting without
+ * pulling in a JSON5 dependency.</p>
+ *
+ * <p>Option names and defaults mirror the Forge/NeoForge TOML so the three builds
+ * behave identically. A {@code config/lifesteal.json} written by 1.2.4 or older
+ * is still read, and is migrated to JSON5 on first load.</p>
  */
 public final class FabricConfig {
+
+    public static final String FILE_NAME = "lifesteal.json5";
+    private static final String LEGACY_FILE_NAME = "lifesteal.json";
 
     private static final Logger LOGGER = LoggerFactory.getLogger("lifesteal");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private static final Path PATH =
-            FabricLoader.getInstance().getConfigDir().resolve("lifesteal.json");
+    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+    private static final Path LEGACY_PATH = FabricLoader.getInstance().getConfigDir().resolve(LEGACY_FILE_NAME);
+
+    private static final String HEADER = """
+            // Lifesteal Effect — Fabric configuration
+            //
+            // Restart the game (or run /lifesteal reload) after editing.
+            // Comments are allowed: // to end of line, or /* ... */.
+            // Option names and defaults match the Forge/NeoForge TOML.
+            //
+            """;
 
     private static Data data = new Data();
     /** Snapshot handed to the shared code; rebuilt whenever the file is (re)loaded. */
     private static LifestealSettings cached = LifestealSettings.defaults();
+    private static boolean lastLoadOk = true;
 
     private FabricConfig() {
     }
 
-    /** Loads the config, writing a default file when none exists yet. */
+    /** Loads the config, writing a commented default file when none exists yet. */
     public static synchronized void load() {
+        lastLoadOk = read();
+    }
+
+    /** @return true when the most recent {@link #load()} succeeded. */
+    public static synchronized boolean lastLoadSucceeded() {
+        return lastLoadOk;
+    }
+
+    /** Config path relative to the game directory, for command output. */
+    public static String displayLocation() {
+        return "config/" + FILE_NAME;
+    }
+
+    private static boolean read() {
         try {
-            if (Files.notExists(PATH)) {
-                save();
-                return;
+            Path source = Files.exists(PATH) ? PATH : (Files.exists(LEGACY_PATH) ? LEGACY_PATH : null);
+            if (source == null) {
+                return writeDefault();
             }
-            String json = Files.readString(PATH, StandardCharsets.UTF_8);
+            String json = stripComments(Files.readString(source, StandardCharsets.UTF_8));
             Data parsed = GSON.fromJson(json, Data.class);
             if (parsed == null) {
                 throw new JsonSyntaxException("empty config file");
@@ -52,37 +83,106 @@ public final class FabricConfig {
             parsed.normalize();
             data = parsed;
             cached = data.toSettings();
-        } catch (IOException | JsonSyntaxException e) {
-            // Never let a broken config take the game down: keep the defaults,
-            // log loudly, and leave the bad file on disk for the user to fix.
-            LOGGER.error("[lifesteal] Could not read {} — using defaults", PATH, e);
-            data = new Data();
-            cached = LifestealSettings.defaults();
+
+            if (source.equals(LEGACY_PATH)) {
+                // Migrate the 1.2.4-and-older JSON file to the JSON5 name. The old file
+                // is left in place so a downgrade still finds its settings.
+                LOGGER.info("[lifesteal] Migrating {} to {}", LEGACY_FILE_NAME, FILE_NAME);
+                writeFile();
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            // Never let a broken config take the game down: keep the values already in
+            // use, log loudly, and leave the bad file on disk for the user to fix.
+            LOGGER.error("[lifesteal] Could not read {} — keeping the previous settings", PATH, e);
+            return false;
         }
     }
 
-    /** Writes the current config (used for the initial default file). */
-    public static synchronized void save() {
+    private static boolean writeDefault() {
+        data = new Data();
+        cached = data.toSettings();
+        return writeFile();
+    }
+
+    private static boolean writeFile() {
         try {
             Files.createDirectories(PATH.getParent());
-            Files.writeString(PATH, GSON.toJson(data), StandardCharsets.UTF_8);
-            cached = data.toSettings();
+            Files.writeString(PATH, HEADER + GSON.toJson(data) + System.lineSeparator(), StandardCharsets.UTF_8);
+            return true;
         } catch (IOException e) {
             LOGGER.error("[lifesteal] Could not write {}", PATH, e);
+            return false;
         }
     }
 
     /**
-     * Current values as the loader-independent snapshot the shared code consumes.
-     *
-     * <p>Cached: the snapshot is rebuilt when the file is loaded or saved, so the
-     * per-hit and per-frame callers do not allocate anything.</p>
+     * Strips {@code //} and {@code /* *}{@code /} comments (outside string
+     * literals) and trailing commas, so the file can be written with comments
+     * while still being valid JSON for Gson.
      */
+    static String stripComments(String input) {
+        StringBuilder out = new StringBuilder(input.length());
+        boolean inString = false;
+        boolean escaped = false;
+        boolean lineComment = false;
+        boolean blockComment = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (lineComment) {
+                if (c == '\n') {
+                    lineComment = false;
+                    out.append(c);
+                }
+                continue;
+            }
+            if (blockComment) {
+                if (c == '*' && i + 1 < input.length() && input.charAt(i + 1) == '/') {
+                    blockComment = false;
+                    i++;
+                }
+                continue;
+            }
+            if (inString) {
+                out.append(c);
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                out.append(c);
+                continue;
+            }
+            if (c == '/' && i + 1 < input.length() && input.charAt(i + 1) == '/') {
+                lineComment = true;
+                i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < input.length() && input.charAt(i + 1) == '*') {
+                blockComment = true;
+                i++;
+                continue;
+            }
+            out.append(c);
+        }
+
+        return out.toString().replaceAll(",(\\s*[}\\]])", "$1");
+    }
+
+    /** Current values as the loader-independent snapshot the shared code consumes. */
     public static LifestealSettings settings() {
         return cached;
     }
 
-    /** On-disk shape of the JSON file. Field names are the option names. */
+    /** On-disk shape of the file. Field names are the option names. */
     private static final class Data {
         boolean enabled = true;
         HealingSection healing = new HealingSection();

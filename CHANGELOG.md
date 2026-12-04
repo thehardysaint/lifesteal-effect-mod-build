@@ -1,5 +1,23 @@
 # Changelog
 
+From 1.2.5 on, every release keeps a full changelog document in
+[`changelogs/`](changelogs/) — the file is the source of the GitHub release body and the text
+pasted into CurseForge and Modrinth. This file stays the quick, linear history.
+
+## Lifesteal Effect 1.2.5 — Commands & Commented Configs
+
+Added a `/lifesteal` command to every build. `/lifesteal status` prints all 21 live settings, the config file path and the sender's own Lifesteal level and remaining duration, and is available to anyone. `/lifesteal reload` re-reads the config at permission level 2: on Fabric it really re-parses `config/lifesteal.json5`; on Forge and NeoForge the config watcher has already applied the edit, so the command confirms the live values instead of pretending to re-read them. Both commands share one implementation in `common/`, so the output is identical on the three loaders.
+
+Moved the Fabric config to JSON5 at `config/lifesteal.json5`. `//` and `/* */` comments and trailing commas are accepted (the reader strips them before handing the text to Gson, so no JSON5 library is bundled), and the generated default file now carries a short header explaining itself. A `config/lifesteal.json` written by 1.2.4 or older is still read and is migrated on first launch; the old file is left in place so a downgrade keeps working. A file that fails to parse keeps the previous settings in use, logs the error and stays on disk to be fixed.
+
+Cached the Fabric settings snapshot instead of rebuilding it from Gson on every damage event and every HUD frame; the snapshot is rebuilt when the file is loaded, written or reloaded.
+
+Hardened `scripts/verify-jar.sh`: it now fails a jar that is missing `LifestealCommand` (and its nested `Access`/`ReloadResult` types), the loader's command registration class, or the `lifesteal.command.*` translation strings — so a release cannot ship a command that prints raw keys.
+
+Changed the release process. Each release now keeps `changelogs/v<version>.md` (the combined Forge/NeoForge/Fabric changelog, opening with the yellow fun line) and `sources/lifesteal-effect-<version>-source.zip` in the repository; the GitHub release body is rendered from the changelog file and ends with a link to it, and the release assets are the three loader jars plus that source zip. `scripts/release-notes.sh` and `scripts/package-source.sh` do the work, and `release.yml` refuses to publish when the changelog file is missing or `mod_version` does not match the tag.
+
+Released for Minecraft 1.20.1 (Forge 47.4.27, NeoForge 47.1.x, Fabric 1.20.1). Full changelog: [`changelogs/v1.2.5.md`](changelogs/v1.2.5.md).
+
 ## Lifesteal Effect 1.2.4 — One Mod, Three Loaders
 
 Lifesteal Effect now ships as three jars built from a single implementation: Minecraft Forge 1.20.1, NeoForge 1.20.1 and Fabric 1.20.1. Gameplay, filtering and the HUD overlay are byte-for-byte the same on all three.

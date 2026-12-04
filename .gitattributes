@@ -9,3 +9,6 @@ gradlew     text eol=lf
 *.png binary
 *.jar binary
 *.zip binary
+
+# Keep release source archives out of later source archives.
+sources/ export-ignore
