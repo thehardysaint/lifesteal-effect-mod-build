@@ -68,7 +68,7 @@ jobs:
           ./scripts/verify-jar.sh "dist/lifesteal-${VERSION}-${{ matrix.loader }}.jar" "${{ matrix.loader }}" "${VERSION}"
 
       - name: Upload jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jar-${{ matrix.loader }}
           path: dist/*.jar
@@ -76,7 +76,7 @@ jobs:
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports-${{ matrix.loader }}
           path: ${{ matrix.loader }}/build/reports/
